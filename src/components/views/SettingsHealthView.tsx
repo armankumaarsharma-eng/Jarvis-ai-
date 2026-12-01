@@ -32,6 +32,7 @@ export const SettingsHealthView: React.FC<Props> = ({
   onPortfolioRestored,
 }) => {
   const [testing, setTesting] = useState(false);
+  const [testingGemini, setTestingGemini] = useState(false);
   const [testResultMsg, setTestResultMsg] = useState('');
   const [savingSettings, setSavingSettings] = useState(false);
   const [restoreMsg, setRestoreMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
@@ -66,12 +67,31 @@ export const SettingsHealthView: React.FC<Props> = ({
     try {
       const res = await fetch('/api/diagnostics/test-connections', { method: 'POST' });
       const json = await res.json();
-      setTestResultMsg(`Provider connectivity test completed in ${json.totalDurationMs}ms at ${formatTimeShort(json.testedAt)}.`);
+      setTestResultMsg(`Tested Binance, Delta Exchange, CoinDCX, Forex, Gold, Stocks & Twelve Data in ${json.totalDurationMs}ms at ${formatTimeShort(json.testedAt)}.`);
       onRefreshDiagnostics();
     } catch (err) {
       setTestResultMsg(err instanceof Error ? err.message : 'Connection test failed.');
     } finally {
       setTesting(false);
+    }
+  };
+
+  const handleTestGemini = async () => {
+    setTestingGemini(true);
+    setTestResultMsg('');
+    try {
+      const res = await fetch('/api/diagnostics/test-gemini', { method: 'POST' });
+      const json = await res.json();
+      if (json.verified) {
+        setTestResultMsg(`Gemini Master AI (${json.model}) verified live in ${json.latencyMs}ms.`);
+      } else {
+        setTestResultMsg(`Gemini verification failed (${json.status}): ${json.error}`);
+      }
+      onRefreshDiagnostics();
+    } catch (err) {
+      setTestResultMsg(err instanceof Error ? err.message : 'Gemini test request failed.');
+    } finally {
+      setTestingGemini(false);
     }
   };
 
@@ -169,17 +189,27 @@ export const SettingsHealthView: React.FC<Props> = ({
           </div>
         </div>
 
-        <div className="bg-[#0F1622] border border-slate-800 rounded-lg p-4 flex flex-col justify-between">
-          <div className="text-xs text-slate-400">Connectivity Probe</div>
-          <button
-            type="button"
-            onClick={handleTestConnections}
-            disabled={testing}
-            className="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-md transition-colors whitespace-nowrap"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
-            <span>{testing ? 'Testing Providers...' : 'Test API Connection'}</span>
-          </button>
+        <div className="bg-[#0F1622] border border-slate-800 rounded-lg p-4 flex flex-col justify-between gap-2">
+          <div className="text-xs text-slate-400">Live Connectivity Probes</div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleTestConnections}
+              disabled={testing}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-white bg-blue-600 hover:bg-blue-500 disabled:opacity-50 rounded-md transition-colors whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${testing ? 'animate-spin' : ''}`} />
+              <span>{testing ? 'Testing...' : 'Test Markets'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleTestGemini}
+              disabled={testingGemini}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-2.5 py-2 text-xs font-medium text-slate-100 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 rounded-md transition-colors whitespace-nowrap"
+            >
+              <span>{testingGemini ? 'Probing...' : 'Verify Gemini'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -290,7 +320,7 @@ export const SettingsHealthView: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="block text-xs text-slate-400 mb-1.5">Crypto Primary Adapter</label>
+              <label className="block text-xs text-slate-400 mb-1.5">Crypto Primary Exchange Adapter</label>
               <select
                 value={settings.preferredCryptoProvider}
                 disabled={savingSettings}
@@ -301,13 +331,15 @@ export const SettingsHealthView: React.FC<Props> = ({
                 }
                 className="w-full px-3 py-2 text-xs bg-[#090D14] border border-slate-800 rounded-md text-slate-100"
               >
-                <option value="BINANCE_PUBLIC">Binance Public REST (+ CoinGecko fallback)</option>
+                <option value="BINANCE_PUBLIC">Binance Public REST</option>
+                <option value="DELTA_EXCHANGE">Delta Exchange Public REST</option>
+                <option value="COINDCX_PUBLIC">CoinDCX Public REST</option>
                 <option value="COINGECKO_PUBLIC">CoinGecko Public REST</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs text-slate-400 mb-1.5">Forex Primary Adapter</label>
+              <label className="block text-xs text-slate-400 mb-1.5">Forex &amp; Gold Primary Adapter</label>
               <select
                 value={settings.preferredForexProvider}
                 disabled={savingSettings}
@@ -318,8 +350,9 @@ export const SettingsHealthView: React.FC<Props> = ({
                 }
                 className="w-full px-3 py-2 text-xs bg-[#090D14] border border-slate-800 rounded-md text-slate-100"
               >
-                <option value="FRANKFURTER_PUBLIC">Frankfurter ECB Rates</option>
-                <option value="OPEN_ER_PUBLIC">Open Exchange Rates API</option>
+                <option value="FRANKFURTER_PUBLIC">Frankfurter ECB FX + COMEX Gold</option>
+                <option value="OPEN_ER_PUBLIC">Open Exchange Rates + COMEX Gold</option>
+                <option value="TWELVE_DATA_ENV">Twelve Data API (requires TWELVE_DATA_API_KEY)</option>
               </select>
             </div>
           </div>

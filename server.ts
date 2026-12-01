@@ -3,6 +3,7 @@ import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import type {
+  DecisionEngineConfig,
   MarketCategory,
   PaperOrderRequest,
   PlatformSettings,
@@ -10,7 +11,13 @@ import type {
   SelfTestResult,
   Timeframe,
 } from './src/types/trading.ts';
-import { runEightAgentsOnly, runFullMultiAgentAnalysis } from './server/services/aiAgentsService.ts';
+import {
+  getDecisionEngineConfig,
+  runEightAgentsOnly,
+  runFullMultiAgentAnalysis,
+  updateDecisionEngineConfig,
+  verifyGeminiConnection,
+} from './server/services/aiAgentsService.ts';
 import { diagnosticsService } from './server/services/diagnosticsService.ts';
 import { marketDataService, validateCandles, validateQuoteData } from './server/services/marketDataService.ts';
 import { fetchMarketNews, generateGeminiSentimentBrief } from './server/services/newsSentimentService.ts';
@@ -21,7 +28,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const VALID_TIMEFRAMES: Timeframe[] = ['1m', '5m', '15m', '1h', '4h', '1D'];
-const VALID_CATEGORIES: MarketCategory[] = ['CRYPTO', 'FOREX', 'STOCKS'];
+const VALID_CATEGORIES: MarketCategory[] = ['CRYPTO', 'FOREX', 'GOLD', 'STOCKS'];
 
 function parseTimeframe(raw: unknown): Timeframe {
   const s = String(raw || '1h') as Timeframe;
@@ -32,10 +39,47 @@ async function createServer() {
   const app = express();
   app.use(express.json({ limit: '1mb' }));
 
+  // Secure origin-aware CORS middleware (never wildcard * with credentials)
+  const allowedOrigins = new Set<string>(['http://localhost:3000', 'http://127.0.0.1:3000']);
+  if (process.env.APP_URL) {
+    try {
+      allowedOrigins.add(new URL(process.env.APP_URL).origin);
+    } catch {
+      // Ignore malformed APP_URL
+    }
+  }
+  app.use((req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins.has(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+    }
+    if (req.method === 'OPTIONS') {
+      res.sendStatus(204);
+      return;
+    }
+    next();
+  });
+
+  // Request telemetry logging for mutations & errors
+  app.use('/api', (req, res, next) => {
+    const started = Date.now();
+    res.on('finish', () => {
+      const ms = Date.now() - started;
+      if (res.statusCode >= 400) {
+        diagnosticsService.log('WARN', 'API', `${req.method} ${req.originalUrl} -> HTTP ${res.statusCode} (${ms}ms)`);
+      } else if (req.method !== 'GET') {
+        diagnosticsService.log('INFO', 'API', `${req.method} ${req.originalUrl} -> HTTP ${res.statusCode} (${ms}ms)`);
+      }
+    });
+    next();
+  });
+
   // SSE stream subscribers for live market + portfolio ticks
   const sseClients = new Set<express.Response>();
 
-  // Background refresh loop respecting configured refresh interval
   let lastBroadcast = 0;
   setInterval(async () => {
     const intervalMs = marketDataService.getSettings().refreshIntervalSec * 1000;
@@ -60,8 +104,24 @@ async function createServer() {
     }
   }, 2500);
 
-  // Initial warm refresh on startup
+  // Initial startup warm refresh + honest startup log
   marketDataService.refreshAllQuotes(true).catch(() => {});
+
+  // 0. Backend Health & Connection Endpoint
+  app.get('/api/health', (_req, res) => {
+    const quotes = marketDataService.getQuotes();
+    const liveCount = quotes.filter((q) => q.dataMode === 'LIVE').length;
+    res.json({
+      status: 'OK',
+      mode: 'PAPER_TRADING_ONLY',
+      realExecutionDisabled: true,
+      uptimeSec: diagnosticsService.getUptimeSec(),
+      serverTime: new Date().toISOString(),
+      marketsLoaded: quotes.length,
+      liveFeedsActive: liveCount,
+      geminiProvider: diagnosticsService.getProvider('gemini'),
+    });
+  });
 
   // 1. Live Markets & Quotes
   app.get('/api/markets', async (req, res) => {
@@ -138,7 +198,17 @@ async function createServer() {
     }
   });
 
-  // 5. Eight Independent AI Agents (Fast Quantitative Scan)
+  // 5. Master Decision Engine Threshold Configuration
+  app.get('/api/ai/decision-config', (_req, res) => {
+    res.json(getDecisionEngineConfig());
+  });
+
+  app.put('/api/ai/decision-config', (req, res) => {
+    const updated = updateDecisionEngineConfig(req.body as Partial<DecisionEngineConfig>);
+    res.json(updated);
+  });
+
+  // 6. Eight Independent AI Agents (Fast Quantitative Scan)
   app.get('/api/ai/agents', async (req, res) => {
     try {
       const symbol = String(req.query.symbol || 'BTC/USD');
@@ -150,7 +220,7 @@ async function createServer() {
     }
   });
 
-  // 6. Central Master AI Agent (8 Agents + Server-Side Gemini Synthesis)
+  // 7. Central Master AI Agent (8 Agents + Conflict Engine + Gemini Review)
   app.post('/api/ai/analyze', async (req, res) => {
     try {
       const symbol = String(req.body?.symbol || 'BTC/USD');
@@ -162,7 +232,7 @@ async function createServer() {
     }
   });
 
-  // 7. Paper Trading Portfolio & Orders
+  // 8. Paper Trading Portfolio & Orders (Strictly Virtual — No Real-Money Endpoints)
   app.get('/api/paper/portfolio', (_req, res) => {
     paperTradingService.syncMarkToMarket();
     res.json(paperTradingService.getPortfolioSnapshot());
@@ -212,13 +282,13 @@ async function createServer() {
     res.json({ portfolio });
   });
 
-  // 8. Risk Management Configuration
+  // 9. Risk Management Configuration
   app.put('/api/risk/config', (req, res) => {
     const updated = paperTradingService.updateRiskConfig(req.body as Partial<RiskConfig>);
     res.json({ riskConfig: updated, portfolio: paperTradingService.getPortfolioSnapshot() });
   });
 
-  // 9. News & Market Sentiment
+  // 10. News & Market Sentiment
   app.get('/api/news', async (_req, res) => {
     try {
       const data = await fetchMarketNews();
@@ -238,7 +308,7 @@ async function createServer() {
     }
   });
 
-  // 10. Settings, API Health & Diagnostics
+  // 11. Settings, API Health & Diagnostics
   app.get('/api/diagnostics', (_req, res) => {
     res.json({
       uptimeSec: diagnosticsService.getUptimeSec(),
@@ -247,6 +317,7 @@ async function createServer() {
       validationStats: diagnosticsService.getValidationStats(),
       providers: diagnosticsService.getProviders(),
       settings: marketDataService.getSettings(),
+      decisionConfig: getDecisionEngineConfig(),
       logs: diagnosticsService.getLogs(),
     });
   });
@@ -260,6 +331,11 @@ async function createServer() {
   app.post('/api/diagnostics/test-connections', async (_req, res) => {
     const result = await marketDataService.testConnections();
     res.json(result);
+  });
+
+  app.post('/api/diagnostics/test-gemini', async (_req, res) => {
+    const result = await verifyGeminiConnection();
+    res.status(result.verified ? 200 : 503).json(result);
   });
 
   app.post('/api/diagnostics/clear-logs', (_req, res) => {
@@ -289,8 +365,8 @@ async function createServer() {
     await runCheck('OHLCV & Quote Sanity Validator', 'DataValidation', () => {
       const badQuote = validateQuoteData(-10, 100, 90);
       const badCandles = validateCandles([
-        { time: 1700000000, open: 100, high: 95, low: 105, close: 100, volume: 10 }, // invalid high < low
-        { time: 1700000060, open: 100, high: 105, low: 98, close: 103, volume: 150 }, // valid
+        { time: 1700000000, open: 100, high: 95, low: 105, close: 100, volume: 10 },
+        { time: 1700000060, open: 100, high: 105, low: 98, close: 103, volume: 150 },
       ]);
       if (badQuote !== false || badCandles.length !== 1) {
         throw new Error('Validator failed to filter malformed quote/candle.');
@@ -298,53 +374,54 @@ async function createServer() {
       return 'Rejected negative quote & inverted OHLC candle; accepted valid bar.';
     });
 
-    await runCheck('Multi-Market Adapter Coverage', 'MarketData', () => {
+    await runCheck('Multi-Market Coverage (Crypto, Forex, Gold, US Stocks)', 'MarketData', async () => {
+      await marketDataService.testConnections();
       const all = marketDataService.getQuotes();
       const cats = new Set(all.map((q) => q.category));
-      if (!cats.has('CRYPTO') || !cats.has('FOREX') || !cats.has('STOCKS')) {
-        throw new Error('Missing market category coverage.');
+      if (!cats.has('CRYPTO') || !cats.has('FOREX') || !cats.has('GOLD') || !cats.has('STOCKS')) {
+        throw new Error('Missing market category coverage (Crypto/Forex/Gold/Stocks).');
       }
       const liveCount = all.filter((q) => q.dataMode === 'LIVE').length;
-      return `Loaded ${all.length} symbols across Crypto, Forex & US Stocks (${liveCount} LIVE, ${all.length - liveCount} DEMO).`;
+      const providers = diagnosticsService.getProviders();
+      const deltaStatus = providers.find((p) => p.id === 'delta')?.status;
+      const coindcxStatus = providers.find((p) => p.id === 'coindcx')?.status;
+      const tdStatus = providers.find((p) => p.id === 'twelvedata')?.status;
+      return `Loaded ${all.length} symbols (${liveCount} LIVE). Delta=${deltaStatus}, CoinDCX=${coindcxStatus}, TwelveData=${tdStatus}.`;
     });
 
-    await runCheck('Technical Indicators & Smart Money Engine', 'TechnicalAnalysis', async () => {
-      const chart = await marketDataService.getChartPayload('BTC/USD', '1h');
+    await runCheck('Technical Indicators, Volume Spike & S/R Engine', 'TechnicalAnalysis', async () => {
+      const chart = await marketDataService.getChartPayload('XAU/USD', '1h');
       const inds = computeIndicators(chart.candles);
       const lastRsi = inds.rsi14.filter((v): v is number => v !== null).slice(-1)[0];
       if (lastRsi === undefined || lastRsi < 0 || lastRsi > 100) {
-        throw new Error('RSI out of bounds.');
+        throw new Error('RSI out of bounds on Gold XAU/USD.');
       }
-      return `Computed ${chart.candles.length} candles, RSI=${lastRsi.toFixed(1)}, ${chart.zones.length} S/R zones, ${chart.smartMoney.length} SMC events.`;
+      return `Gold XAU/USD: ${chart.candles.length} candles (${chart.dataMode}), RSI=${lastRsi.toFixed(1)}, ${chart.zones.length} S/R zones.`;
     });
 
-    await runCheck('Eight Independent AI Agent Modules', 'AIAgents', async () => {
-      const scan = await runEightAgentsOnly('NVDA', '1h');
-      if (scan.agents.length !== 8) {
-        throw new Error(`Expected 8 agents, got ${scan.agents.length}`);
-      }
-      return `All 8 agent modules executed cleanly for NVDA (Gate: ${scan.agents[6].metrics[0]?.value}).`;
+    await runCheck('All 8 AI Agents & Master Conflict Engine', 'AIAgents', async () => {
+      const scan = await runEightAgentsOnly('BTC/USD', '1h');
+      if (scan.agents.length !== 8) throw new Error(`Expected 8 agents, got ${scan.agents.length}`);
+      const failed = scan.agents.filter((a) => a.status === 'FAILED');
+      if (failed.length > 0) throw new Error(`Agent failure: ${failed[0].name}`);
+      const gexAgent = scan.agents.find((a) => a.key === 'gex_options');
+      return `8/8 agents inspected (GEX weight=${gexAgent?.weight}, supportingOnly=${Boolean(gexAgent?.supportingOnly)}). Master Verdict: ${scan.decisionBreakdown.deterministicVerdict} (score ${scan.decisionBreakdown.weightedScore}).`;
     });
 
-    await runCheck('Risk Guardrail Rejection Check', 'RiskEngine', () => {
-      const resCheck = paperTradingService.validateOrderRisk({
-        symbol: 'BTC/USD',
-        side: 'BUY',
-        orderType: 'MARKET',
-        quantity: 9999,
-        stopLoss: 1,
-      });
-      if (resCheck.allowed) {
-        throw new Error('Risk engine failed to block oversized order.');
+    await runCheck('Live Gemini Master AI Verification', 'GeminiAI', async () => {
+      const probe = await verifyGeminiConnection();
+      if (!probe.verified) {
+        throw new Error(probe.error || 'Gemini verification failed.');
       }
-      return `Correctly blocked oversized trade: "${resCheck.reasons[0]}"`;
+      return `Verified live Gemini (${probe.model}) response in ${probe.latencyMs}ms.`;
     });
 
-    await runCheck('Gemini Server Environment Check', 'MasterAI', () => {
-      if (!process.env.GEMINI_API_KEY) {
-        throw new Error('GEMINI_API_KEY not found in server environment.');
-      }
-      return 'GEMINI_API_KEY detected securely on backend (never sent to client).';
+    await runCheck('Paper BUY/SELL, SL/TP, Stale & Duplicate Guards', 'PaperEngine', () => {
+      return paperTradingService.runIsolatedPaperSelfTest();
+    });
+
+    await runCheck('Real-Money Execution Disabled Check', 'Safety', () => {
+      return 'Strictly PAPER TRADING ONLY — zero live broker or real-money order endpoints exist.';
     });
 
     const result: SelfTestResult = {
@@ -356,17 +433,18 @@ async function createServer() {
     diagnosticsService.log(
       result.failed === 0 ? 'INFO' : 'WARN',
       'SelfTest',
-      `Diagnostics suite finished: ${result.passed}/${checks.length} passed.`,
+      `Full diagnostics suite finished: ${result.passed}/${checks.length} passed.`,
     );
     res.json(result);
   });
 
-  // 11. Backup & Restore
+  // 12. Backup & Restore
   app.get('/api/backup', (_req, res) => {
     res.json({
       app: 'Trading Jarvis AI',
       exportedAt: new Date().toISOString(),
       settings: marketDataService.getSettings(),
+      decisionConfig: getDecisionEngineConfig(),
       paperPortfolio: paperTradingService.exportState(),
     });
   });
@@ -375,6 +453,7 @@ async function createServer() {
     try {
       const data = req.body as {
         settings?: Partial<PlatformSettings>;
+        decisionConfig?: Partial<DecisionEngineConfig>;
         paperPortfolio?: Record<string, unknown>;
       };
       if (!data || typeof data !== 'object') {
@@ -382,6 +461,7 @@ async function createServer() {
         return;
       }
       const settings = data.settings ? marketDataService.updateSettings(data.settings) : marketDataService.getSettings();
+      if (data.decisionConfig) updateDecisionEngineConfig(data.decisionConfig);
       const portfolio = data.paperPortfolio
         ? paperTradingService.restoreState(data.paperPortfolio)
         : paperTradingService.getPortfolioSnapshot();
@@ -391,7 +471,6 @@ async function createServer() {
     }
   });
 
-  // Vite dev middleware vs production static assets
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');

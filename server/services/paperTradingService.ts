@@ -42,6 +42,8 @@ class PaperTradingService {
     defaultRiskReward: 2.0,
     maxOpenPositions: 5,
     enforceStopLoss: true,
+    preventDuplicatePositions: true,
+    blockOnStaleData: true,
   };
 
   private rollDailyCounterIfNeeded() {
@@ -76,10 +78,16 @@ class PaperTradingService {
     if (typeof patch.enforceStopLoss === 'boolean') {
       this.riskConfig.enforceStopLoss = patch.enforceStopLoss;
     }
+    if (typeof patch.preventDuplicatePositions === 'boolean') {
+      this.riskConfig.preventDuplicatePositions = patch.preventDuplicatePositions;
+    }
+    if (typeof patch.blockOnStaleData === 'boolean') {
+      this.riskConfig.blockOnStaleData = patch.blockOnStaleData;
+    }
     diagnosticsService.log(
       'INFO',
       'RiskEngine',
-      `Risk limits updated: risk/trade=${this.riskConfig.riskPerTradePercent}%, maxDailyLoss=${this.riskConfig.maxDailyLossPercent}%, maxDD=${this.riskConfig.maxDrawdownPercent}%.`,
+      `Risk limits updated: risk/trade=${this.riskConfig.riskPerTradePercent}%, maxDailyLoss=${this.riskConfig.maxDailyLossPercent}%, duplicateGuard=${this.riskConfig.preventDuplicatePositions}, staleGuard=${this.riskConfig.blockOnStaleData}.`,
     );
     return this.getRiskConfig();
   }
@@ -93,7 +101,7 @@ class PaperTradingService {
     const remainingPending: PendingLimitOrder[] = [];
     for (const order of this.pendingOrders) {
       const q = quoteMap.get(order.symbol);
-      if (!q) {
+      if (!q || !q.validated || (this.riskConfig.blockOnStaleData && q.freshness === 'STALE')) {
         remainingPending.push(order);
         continue;
       }
@@ -138,7 +146,7 @@ class PaperTradingService {
     const survivingPositions: OpenPosition[] = [];
     for (const pos of this.positions) {
       const q = quoteMap.get(pos.symbol);
-      const currentPrice = q ? q.price : pos.currentPrice;
+      const currentPrice = q && q.validated ? q.price : pos.currentPrice;
       const direction = pos.side === 'BUY' ? 1 : -1;
       const pnl = (currentPrice - pos.entryPrice) * pos.quantity * direction;
       const pnlPct = pos.notionalValue > 0 ? (pnl / pos.notionalValue) * 100 : 0;
@@ -177,7 +185,6 @@ class PaperTradingService {
       this.maxDrawdownPercent = round2(currentDd);
     }
 
-    // Append equity snapshot periodically
     const lastPt = this.equityCurve[this.equityCurve.length - 1];
     const shouldRecord =
       !lastPt ||
@@ -228,22 +235,22 @@ class PaperTradingService {
     diagnosticsService.log(
       'INFO',
       'PaperEngine',
-      `Closed ${pos.side} ${pos.symbol} (${exitReason}) @ ${exitPrice} | P&L: ${realized >= 0 ? '+' : ''}$${realized.toFixed(2)}`,
+      `Closed ${pos.side} ${pos.symbol} (${exitReason}) @ ${exitPrice} | Realized P&L: ${realized >= 0 ? '+' : ''}$${realized.toFixed(2)}`,
     );
     return closed;
   }
 
-  public validateOrderRisk(req: PaperOrderRequest): RiskValidationResult {
+  public validateOrderRisk(req: PaperOrderRequest, quoteOverride?: MarketQuote | null): RiskValidationResult {
     this.syncMarkToMarket();
     const reasons: string[] = [];
     const warnings: string[] = [];
     const asset = marketDataService.getAsset(req.symbol);
-    const quote = marketDataService.getQuote(req.symbol);
+    const quote = quoteOverride !== undefined ? quoteOverride : marketDataService.getQuote(req.symbol);
 
     if (!asset || !quote) {
       return {
         allowed: false,
-        reasons: [`Unsupported or unavailable symbol: ${req.symbol}`],
+        reasons: [`Missing or unsupported market data for ${req.symbol} — simulated trading paused.`],
         warnings: [],
         estimatedRiskUsd: 0,
         estimatedRiskPercent: 0,
@@ -251,6 +258,18 @@ class PaperTradingService {
         riskRewardRatio: 0,
         recommendedQuantity: 0,
       };
+    }
+
+    if (!quote.validated || (this.riskConfig.blockOnStaleData && quote.freshness === 'STALE')) {
+      reasons.push(
+        `Market data for ${quote.symbol} is ${!quote.validated ? 'invalid' : 'stale'} — paper order blocked for safety.`,
+      );
+    }
+
+    if (this.riskConfig.preventDuplicatePositions && this.positions.some((p) => p.symbol === quote.symbol)) {
+      reasons.push(
+        `Duplicate position guard: you already have an open paper position on ${quote.symbol}. Close it before opening a new one.`,
+      );
     }
 
     const entryPrice = req.orderType === 'LIMIT' && req.limitPrice && req.limitPrice > 0 ? req.limitPrice : quote.price;
@@ -269,7 +288,7 @@ class PaperTradingService {
 
     if (dailyLossPct >= this.riskConfig.maxDailyLossPercent) {
       reasons.push(
-        `Daily loss guardrail reached (${dailyLossPct.toFixed(2)}% >= ${this.riskConfig.maxDailyLossPercent}% limit). Trading paused until next UTC day or balance reset.`,
+        `Daily loss guardrail reached (${dailyLossPct.toFixed(2)}% >= ${this.riskConfig.maxDailyLossPercent}% limit).`,
       );
     }
 
@@ -280,11 +299,11 @@ class PaperTradingService {
     }
 
     if (this.positions.length >= this.riskConfig.maxOpenPositions) {
-      reasons.push(`Max concurrent open positions reached (${this.riskConfig.maxOpenPositions}). Close an existing position first.`);
+      reasons.push(`Max concurrent open positions reached (${this.riskConfig.maxOpenPositions}).`);
     }
 
     const notional = entryPrice * Math.max(quantity, 0);
-    const maxBuyingPower = totalEquity * 4; // 4x simulated intraday margin cap
+    const maxBuyingPower = totalEquity * 4;
     if (notional > maxBuyingPower) {
       reasons.push(
         `Order notional ($${notional.toFixed(2)}) exceeds simulated buying power ($${maxBuyingPower.toFixed(2)}).`,
@@ -333,10 +352,10 @@ class PaperTradingService {
     }
 
     if (riskRewardRatio > 0 && riskRewardRatio < 1.2) {
-      warnings.push(`Low Risk/Reward ratio (${riskRewardRatio}:1). Consider widening Take Profit or tightening Stop Loss.`);
+      warnings.push(`Low Risk/Reward ratio (${riskRewardRatio}:1).`);
     }
     if (quote.dataMode === 'DEMO') {
-      warnings.push('Executing against clearly labelled Demo Mode feed (virtual paper trading only).');
+      warnings.push('Executing against labelled Demo Mode feed (virtual paper trading only).');
     }
 
     return {
@@ -400,7 +419,6 @@ class PaperTradingService {
       };
     }
 
-    // Immediate Market Fill at bid/ask
     const fillPrice = req.side === 'BUY' ? quote.ask || quote.price : quote.bid || quote.price;
     const pos: OpenPosition = {
       id: `pos-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -529,6 +547,66 @@ class PaperTradingService {
       equityCurve: [...this.equityCurve],
       riskConfig: this.getRiskConfig(),
     };
+  }
+
+  public runIsolatedPaperSelfTest(): string {
+    const sandbox = new PaperTradingService();
+    const quote = marketDataService.getQuote('AAPL');
+    if (!quote) throw new Error('No quote available for AAPL self-test.');
+
+    // 1. Stale data must be blocked
+    const staleBlocked = sandbox.validateOrderRisk(
+      { symbol: 'AAPL', side: 'BUY', orderType: 'MARKET', quantity: 1, stopLoss: quote.price * 0.98, takeProfit: quote.price * 1.04 },
+      { ...quote, freshness: 'STALE' },
+    );
+    if (staleBlocked.allowed) throw new Error('Stale market data check failed to block order.');
+
+    // 2. Simulated BUY open -> duplicate check -> close -> check realized P&L & history
+    const sl = round2(quote.price * 0.985);
+    const tp = round2(quote.price * 1.03);
+    const buyRes = sandbox.placeOrder({
+      symbol: 'AAPL',
+      side: 'BUY',
+      orderType: 'MARKET',
+      quantity: 2,
+      stopLoss: sl,
+      takeProfit: tp,
+      notes: 'Self-test BUY',
+    });
+    if (!buyRes.success || !buyRes.position) throw new Error(`BUY simulation failed: ${buyRes.validation.reasons[0]}`);
+
+    const dupRes = sandbox.placeOrder({
+      symbol: 'AAPL',
+      side: 'BUY',
+      orderType: 'MARKET',
+      quantity: 1,
+      stopLoss: sl,
+      takeProfit: tp,
+    });
+    if (dupRes.success) throw new Error('Duplicate position guard failed to block second AAPL trade.');
+
+    const closeRes = sandbox.closePosition(buyRes.position.id);
+    if (!closeRes.closed || closeRes.portfolio.totalClosedTrades !== 1) {
+      throw new Error('Close position or trade history update failed.');
+    }
+
+    // 3. Simulated SELL open -> close
+    const sellRes = sandbox.placeOrder({
+      symbol: 'AAPL',
+      side: 'SELL',
+      orderType: 'MARKET',
+      quantity: 2,
+      stopLoss: round2(quote.price * 1.015),
+      takeProfit: round2(quote.price * 0.97),
+      notes: 'Self-test SELL',
+    });
+    if (!sellRes.success || !sellRes.position) throw new Error(`SELL simulation failed: ${sellRes.validation.reasons[0]}`);
+    const closeSell = sandbox.closePosition(sellRes.position.id);
+    if (!closeSell.closed || closeSell.portfolio.totalClosedTrades !== 2) {
+      throw new Error('SELL close failed to record trade history.');
+    }
+
+    return `Verified BUY & SELL round-trips on $10,000 sandbox (2 closed trades logged, stale-data & duplicate guards enforced, live balance untouched).`;
   }
 
   public exportState() {

@@ -60,7 +60,7 @@ export const LiveMarketsView: React.FC<Props> = ({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0F1622] border border-slate-800 rounded-lg p-4">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 p-1 bg-[#090D14] border border-slate-800 rounded-lg">
-            {(['ALL', 'CRYPTO', 'FOREX', 'STOCKS'] as const).map((cat) => (
+            {(['ALL', 'CRYPTO', 'FOREX', 'GOLD', 'STOCKS'] as const).map((cat) => (
               <button
                 key={cat}
                 type="button"
@@ -71,7 +71,15 @@ export const LiveMarketsView: React.FC<Props> = ({
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                {cat === 'ALL' ? 'All Markets' : cat === 'STOCKS' ? 'US Stocks' : cat === 'CRYPTO' ? 'Crypto' : 'Forex'}
+                {cat === 'ALL'
+                  ? 'All Markets'
+                  : cat === 'STOCKS'
+                    ? 'US Stocks'
+                    : cat === 'CRYPTO'
+                      ? 'Crypto'
+                      : cat === 'GOLD'
+                        ? 'Gold & Metals'
+                        : 'Forex'}
               </button>
             ))}
           </div>

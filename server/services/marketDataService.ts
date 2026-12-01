@@ -23,13 +23,16 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'BTC/USD',
     name: 'Bitcoin',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / Delta / CoinDCX',
     decimals: 2,
     baseCurrency: 'BTC',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 91420.5,
+    demoAnchorPrice: 60500.0,
     demoVolatility: 0.018,
     binanceSymbol: 'BTCUSDT',
+    deltaSymbol: 'BTCUSDT',
+    coindcxMarket: 'BTCUSDT',
+    twelveDataSymbol: 'BTC/USD',
     coingeckoId: 'bitcoin',
     hasOptionsMarket: true,
   },
@@ -37,13 +40,16 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'ETH/USD',
     name: 'Ethereum',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / Delta / CoinDCX',
     decimals: 2,
     baseCurrency: 'ETH',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 3285.4,
+    demoAnchorPrice: 2850.0,
     demoVolatility: 0.022,
     binanceSymbol: 'ETHUSDT',
+    deltaSymbol: 'ETHUSDT',
+    coindcxMarket: 'ETHUSDT',
+    twelveDataSymbol: 'ETH/USD',
     coingeckoId: 'ethereum',
     hasOptionsMarket: true,
   },
@@ -51,13 +57,16 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'SOL/USD',
     name: 'Solana',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / Delta / CoinDCX',
     decimals: 2,
     baseCurrency: 'SOL',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 214.8,
+    demoAnchorPrice: 175.0,
     demoVolatility: 0.031,
     binanceSymbol: 'SOLUSDT',
+    deltaSymbol: 'SOLUSDT',
+    coindcxMarket: 'SOLUSDT',
+    twelveDataSymbol: 'SOL/USD',
     coingeckoId: 'solana',
     hasOptionsMarket: true,
   },
@@ -65,13 +74,16 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'BNB/USD',
     name: 'BNB',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / CoinDCX',
     decimals: 2,
     baseCurrency: 'BNB',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 642.15,
+    demoAnchorPrice: 590.0,
     demoVolatility: 0.019,
     binanceSymbol: 'BNBUSDT',
+    deltaSymbol: 'BNBUSDT',
+    coindcxMarket: 'BNBUSDT',
+    twelveDataSymbol: 'BNB/USD',
     coingeckoId: 'binancecoin',
     hasOptionsMarket: false,
   },
@@ -79,13 +91,16 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'XRP/USD',
     name: 'XRP',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / Delta / CoinDCX',
     decimals: 4,
     baseCurrency: 'XRP',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 1.482,
+    demoAnchorPrice: 1.38,
     demoVolatility: 0.028,
     binanceSymbol: 'XRPUSDT',
+    deltaSymbol: 'XRPUSDT',
+    coindcxMarket: 'XRPUSDT',
+    twelveDataSymbol: 'XRP/USD',
     coingeckoId: 'ripple',
     hasOptionsMarket: false,
   },
@@ -93,14 +108,46 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     symbol: 'AVAX/USD',
     name: 'Avalanche',
     category: 'CRYPTO',
-    exchange: 'Binance Spot',
+    exchange: 'Binance / CoinDCX',
     decimals: 2,
     baseCurrency: 'AVAX',
     quoteCurrency: 'USD',
-    demoAnchorPrice: 38.65,
+    demoAnchorPrice: 34.5,
     demoVolatility: 0.032,
     binanceSymbol: 'AVAXUSDT',
+    deltaSymbol: 'AVAXUSDT',
+    coindcxMarket: 'AVAXUSDT',
+    twelveDataSymbol: 'AVAX/USD',
     coingeckoId: 'avalanche-2',
+    hasOptionsMarket: false,
+  },
+  // Gold & Metals
+  {
+    symbol: 'XAU/USD',
+    name: 'Gold Spot / COMEX Futures',
+    category: 'GOLD',
+    exchange: 'COMEX / Precious Metals',
+    decimals: 2,
+    baseCurrency: 'XAU',
+    quoteCurrency: 'USD',
+    demoAnchorPrice: 2650.0,
+    demoVolatility: 0.0085,
+    yahooSymbol: 'GC=F',
+    twelveDataSymbol: 'XAU/USD',
+    hasOptionsMarket: true,
+  },
+  {
+    symbol: 'XAG/USD',
+    name: 'Silver Spot / COMEX Futures',
+    category: 'GOLD',
+    exchange: 'COMEX / Precious Metals',
+    decimals: 3,
+    baseCurrency: 'XAG',
+    quoteCurrency: 'USD',
+    demoAnchorPrice: 31.25,
+    demoVolatility: 0.015,
+    yahooSymbol: 'SI=F',
+    twelveDataSymbol: 'XAG/USD',
     hasOptionsMarket: false,
   },
   // Forex
@@ -116,6 +163,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoVolatility: 0.0038,
     forexBase: 'EUR',
     forexQuote: 'USD',
+    twelveDataSymbol: 'EUR/USD',
     hasOptionsMarket: false,
   },
   {
@@ -130,6 +178,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoVolatility: 0.0044,
     forexBase: 'GBP',
     forexQuote: 'USD',
+    twelveDataSymbol: 'GBP/USD',
     hasOptionsMarket: false,
   },
   {
@@ -144,6 +193,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoVolatility: 0.0052,
     forexBase: 'USD',
     forexQuote: 'JPY',
+    twelveDataSymbol: 'USD/JPY',
     hasOptionsMarket: false,
   },
   {
@@ -158,6 +208,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoVolatility: 0.0049,
     forexBase: 'AUD',
     forexQuote: 'USD',
+    twelveDataSymbol: 'AUD/USD',
     hasOptionsMarket: false,
   },
   {
@@ -172,6 +223,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoVolatility: 0.0041,
     forexBase: 'USD',
     forexQuote: 'CHF',
+    twelveDataSymbol: 'USD/CHF',
     hasOptionsMarket: false,
   },
   // US Stocks
@@ -186,6 +238,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 138.45,
     demoVolatility: 0.025,
     yahooSymbol: 'NVDA',
+    twelveDataSymbol: 'NVDA',
     hasOptionsMarket: true,
   },
   {
@@ -199,6 +252,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 232.9,
     demoVolatility: 0.013,
     yahooSymbol: 'AAPL',
+    twelveDataSymbol: 'AAPL',
     hasOptionsMarket: true,
   },
   {
@@ -212,6 +266,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 424.1,
     demoVolatility: 0.014,
     yahooSymbol: 'MSFT',
+    twelveDataSymbol: 'MSFT',
     hasOptionsMarket: true,
   },
   {
@@ -225,6 +280,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 598.4,
     demoVolatility: 0.009,
     yahooSymbol: 'SPY',
+    twelveDataSymbol: 'SPY',
     hasOptionsMarket: true,
   },
   {
@@ -238,6 +294,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 342.6,
     demoVolatility: 0.036,
     yahooSymbol: 'TSLA',
+    twelveDataSymbol: 'TSLA',
     hasOptionsMarket: true,
   },
   {
@@ -251,6 +308,7 @@ export const ASSET_CATALOG: AssetDefinition[] = [
     demoAnchorPrice: 576.25,
     demoVolatility: 0.019,
     yahooSymbol: 'META',
+    twelveDataSymbol: 'META',
     hasOptionsMarket: true,
   },
 ];
@@ -396,7 +454,7 @@ class MarketDataService {
     diagnosticsService.log(
       'INFO',
       'Settings',
-      `Updated platform settings: mode=${this.settings.dataModePreference}, refresh=${this.settings.refreshIntervalSec}s.`,
+      `Updated feed settings: mode=${this.settings.dataModePreference}, crypto=${this.settings.preferredCryptoProvider}, refresh=${this.settings.refreshIntervalSec}s.`,
     );
     return this.getSettings();
   }
@@ -414,7 +472,6 @@ class MarketDataService {
 
   private buildDemoQuote(asset: AssetDefinition, providerLabel = 'Demo Simulator (No Live Feed)'): MarketQuote {
     const prev = this.demoPrices.get(asset.symbol) ?? asset.demoAnchorPrice;
-    // Small deterministic mean-reverting random walk tick
     const drift = (asset.demoAnchorPrice - prev) * 0.03;
     const shock = (Math.random() - 0.5) * asset.demoVolatility * 0.14 * prev;
     const nextPrice = Math.max(asset.demoAnchorPrice * 0.5, prev + drift + shock);
@@ -453,85 +510,353 @@ class MarketDataService {
     };
   }
 
-  private async fetchCryptoLive(): Promise<boolean> {
+  private async fetchFromBinance(cryptoAssets: AssetDefinition[]): Promise<boolean> {
     const start = Date.now();
-    const cryptoAssets = ASSET_CATALOG.filter((a) => a.category === 'CRYPTO');
+    try {
+      const symbolsParam = encodeURIComponent(
+        JSON.stringify(cryptoAssets.map((a) => a.binanceSymbol).filter(Boolean)),
+      );
+      const res = await fetchWithTimeout(
+        `https://api.binance.com/api/v3/ticker/24hr?symbols=${symbolsParam}`,
+        4000,
+      );
+      if (res.status === 429) throw new Error('Binance rate limit reached (HTTP 429).');
+      if (!res.ok) throw new Error(`Binance HTTP ${res.status}`);
+      const data = (await res.json()) as Array<{
+        symbol: string;
+        lastPrice: string;
+        bidPrice: string;
+        askPrice: string;
+        priceChange: string;
+        priceChangePercent: string;
+        highPrice: string;
+        lowPrice: string;
+        quoteVolume: string;
+      }>;
 
-    // Attempt 1: Binance Public 24hr Tickers
-    if (this.settings.preferredCryptoProvider === 'BINANCE_PUBLIC') {
-      try {
-        const symbolsParam = encodeURIComponent(
-          JSON.stringify(cryptoAssets.map((a) => a.binanceSymbol).filter(Boolean)),
-        );
-        const res = await fetchWithTimeout(
-          `https://api.binance.com/api/v3/ticker/24hr?symbols=${symbolsParam}`,
-          4000,
-        );
-        if (res.status === 429) {
-          throw new Error('Binance public API rate limit reached (HTTP 429).');
-        }
-        if (!res.ok) throw new Error(`Binance HTTP ${res.status}`);
-        const data = (await res.json()) as Array<{
-          symbol: string;
-          lastPrice: string;
-          bidPrice: string;
-          askPrice: string;
-          priceChange: string;
-          priceChangePercent: string;
-          highPrice: string;
-          lowPrice: string;
-          quoteVolume: string;
-        }>;
+      const nowIso = new Date().toISOString();
+      let updatedCount = 0;
+      for (const item of data) {
+        const asset = cryptoAssets.find((a) => a.binanceSymbol === item.symbol);
+        if (!asset) continue;
+        const price = Number(item.lastPrice);
+        const high = Number(item.highPrice);
+        const low = Number(item.lowPrice);
+        if (!validateQuoteData(price, high, low)) continue;
 
-        const nowIso = new Date().toISOString();
-        let updatedCount = 0;
-        for (const item of data) {
-          const asset = cryptoAssets.find((a) => a.binanceSymbol === item.symbol);
-          if (!asset) continue;
-          const price = Number(item.lastPrice);
-          const high = Number(item.highPrice);
-          const low = Number(item.lowPrice);
-          if (!validateQuoteData(price, high, low)) continue;
+        this.quotes.set(asset.symbol, {
+          symbol: asset.symbol,
+          name: asset.name,
+          category: 'CRYPTO',
+          exchange: 'Binance Spot',
+          price: roundTo(price, asset.decimals),
+          bid: roundTo(Number(item.bidPrice) || price * 0.9999, asset.decimals),
+          ask: roundTo(Number(item.askPrice) || price * 1.0001, asset.decimals),
+          change: roundTo(Number(item.priceChange) || 0, asset.decimals),
+          changePercent: roundTo(Number(item.priceChangePercent) || 0, 2),
+          high24h: roundTo(high, asset.decimals),
+          low24h: roundTo(low, asset.decimals),
+          volume24h: Math.round(Number(item.quoteVolume) || 0),
+          decimals: asset.decimals,
+          dataMode: 'LIVE',
+          provider: 'Binance Public REST',
+          lastUpdated: nowIso,
+          freshness: 'FRESH',
+          validated: true,
+        });
+        updatedCount += 1;
+      }
+      if (updatedCount > 0) {
+        diagnosticsService.updateProvider('binance', {
+          status: 'CONNECTED',
+          mode: 'LIVE',
+          lastSuccessAt: nowIso,
+          lastError: null,
+          latencyMs: Date.now() - start,
+        });
+        return true;
+      }
+      throw new Error('No valid symbols parsed from Binance response.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      diagnosticsService.updateProvider('binance', {
+        status: 'FAILED',
+        mode: 'DEMO',
+        lastError: msg,
+        latencyMs: Date.now() - start,
+      });
+      diagnosticsService.log('WARN', 'BinanceAdapter', `Binance fetch failed: ${msg}`);
+      return false;
+    }
+  }
 
+  private async fetchFromDeltaExchange(cryptoAssets: AssetDefinition[], applyToQuotes = true): Promise<boolean> {
+    const start = Date.now();
+    try {
+      const nowIso = new Date().toISOString();
+      let updatedCount = 0;
+      await Promise.all(
+        cryptoAssets.map(async (asset) => {
+          if (!asset.deltaSymbol) return;
+          const res = await fetchWithTimeout(
+            `https://api.delta.exchange/v2/tickers/${encodeURIComponent(asset.deltaSymbol)}`,
+            4000,
+          );
+          if (!res.ok) return;
+          const json = (await res.json()) as {
+            success?: boolean;
+            result?: {
+              mark_price?: string | number;
+              close?: number;
+              high?: number;
+              low?: number;
+              open?: number;
+              turnover_usd?: number;
+              quotes?: { best_bid?: string; best_ask?: string };
+            } | null;
+          };
+          const r = json.result;
+          if (!r) return;
+          const price = Number(r.mark_price ?? r.close);
+          const open = Number(r.open ?? price);
+          const high = Math.max(price, Number(r.high ?? price));
+          const low = Math.min(price, Number(r.low ?? price));
+          if (!validateQuoteData(price, high, low)) return;
+
+          updatedCount += 1;
+          if (applyToQuotes) {
+            const change = price - open;
+            const changePct = open > 0 ? (change / open) * 100 : 0;
+            this.quotes.set(asset.symbol, {
+              symbol: asset.symbol,
+              name: asset.name,
+              category: 'CRYPTO',
+              exchange: 'Delta Exchange',
+              price: roundTo(price, asset.decimals),
+              bid: roundTo(Number(r.quotes?.best_bid) || price * 0.9999, asset.decimals),
+              ask: roundTo(Number(r.quotes?.best_ask) || price * 1.0001, asset.decimals),
+              change: roundTo(change, asset.decimals),
+              changePercent: roundTo(changePct, 2),
+              high24h: roundTo(high, asset.decimals),
+              low24h: roundTo(low, asset.decimals),
+              volume24h: Math.round(Number(r.turnover_usd ?? 0)),
+              decimals: asset.decimals,
+              dataMode: 'LIVE',
+              provider: 'Delta Exchange Public REST',
+              lastUpdated: nowIso,
+              freshness: 'FRESH',
+              validated: true,
+            });
+          }
+        }),
+      );
+      if (updatedCount > 0) {
+        diagnosticsService.updateProvider('delta', {
+          status: 'CONNECTED',
+          mode: 'LIVE',
+          lastSuccessAt: nowIso,
+          lastError: null,
+          latencyMs: Date.now() - start,
+        });
+        return true;
+      }
+      throw new Error('Delta Exchange returned zero matching perpetual tickers.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      diagnosticsService.updateProvider('delta', {
+        status: 'FAILED',
+        mode: 'DEMO',
+        lastError: msg,
+        latencyMs: Date.now() - start,
+      });
+      diagnosticsService.log('WARN', 'DeltaAdapter', `Delta Exchange fetch failed: ${msg}`);
+      return false;
+    }
+  }
+
+  private async fetchFromCoinDCX(cryptoAssets: AssetDefinition[], applyToQuotes = true): Promise<boolean> {
+    const start = Date.now();
+    try {
+      const res = await fetchWithTimeout('https://api.coindcx.com/exchange/ticker', 4500);
+      if (!res.ok) throw new Error(`CoinDCX HTTP ${res.status}`);
+      const list = (await res.json()) as Array<{
+        market: string;
+        last_price: string;
+        bid: string;
+        ask: string;
+        high: string;
+        low: string;
+        volume: string;
+        change_24_hour: string;
+      }>;
+      const byMarket = new Map(list.map((t) => [t.market, t]));
+      const nowIso = new Date().toISOString();
+      let updatedCount = 0;
+
+      for (const asset of cryptoAssets) {
+        if (!asset.coindcxMarket) continue;
+        const item = byMarket.get(asset.coindcxMarket);
+        if (!item) continue;
+        const price = Number(item.last_price);
+        const high = Math.max(price, Number(item.high));
+        const low = Math.min(price, Number(item.low));
+        if (!validateQuoteData(price, high, low)) continue;
+
+        updatedCount += 1;
+        if (applyToQuotes) {
+          const pct = Number(item.change_24_hour) || 0;
+          const change = price - price / (1 + pct / 100);
           this.quotes.set(asset.symbol, {
             symbol: asset.symbol,
             name: asset.name,
             category: 'CRYPTO',
-            exchange: 'Binance Spot',
+            exchange: 'CoinDCX Spot',
             price: roundTo(price, asset.decimals),
-            bid: roundTo(Number(item.bidPrice) || price * 0.9999, asset.decimals),
-            ask: roundTo(Number(item.askPrice) || price * 1.0001, asset.decimals),
-            change: roundTo(Number(item.priceChange) || 0, asset.decimals),
-            changePercent: roundTo(Number(item.priceChangePercent) || 0, 2),
+            bid: roundTo(Number(item.bid) || price * 0.9999, asset.decimals),
+            ask: roundTo(Number(item.ask) || price * 1.0001, asset.decimals),
+            change: roundTo(change, asset.decimals),
+            changePercent: roundTo(pct, 2),
             high24h: roundTo(high, asset.decimals),
             low24h: roundTo(low, asset.decimals),
-            volume24h: Math.round(Number(item.quoteVolume) || 0),
+            volume24h: Math.round(Number(item.volume) * price || 0),
             decimals: asset.decimals,
             dataMode: 'LIVE',
-            provider: 'Binance Public REST',
+            provider: 'CoinDCX Public REST',
             lastUpdated: nowIso,
             freshness: 'FRESH',
             validated: true,
           });
-          updatedCount += 1;
         }
-        if (updatedCount > 0) {
-          diagnosticsService.updateProvider('crypto', {
-            status: 'CONNECTED',
-            mode: 'LIVE',
-            lastSuccessAt: nowIso,
-            lastError: null,
-            latencyMs: Date.now() - start,
-          });
-          return true;
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        diagnosticsService.log('WARN', 'CryptoAdapter', `Binance fetch failed (${msg}); trying CoinGecko fallback.`);
       }
+
+      if (updatedCount > 0) {
+        diagnosticsService.updateProvider('coindcx', {
+          status: 'CONNECTED',
+          mode: 'LIVE',
+          lastSuccessAt: nowIso,
+          lastError: null,
+          latencyMs: Date.now() - start,
+        });
+        return true;
+      }
+      throw new Error('CoinDCX returned zero matching USDT pairs.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      diagnosticsService.updateProvider('coindcx', {
+        status: 'FAILED',
+        mode: 'DEMO',
+        lastError: msg,
+        latencyMs: Date.now() - start,
+      });
+      diagnosticsService.log('WARN', 'CoinDCXAdapter', `CoinDCX fetch failed: ${msg}`);
+      return false;
+    }
+  }
+
+  private async fetchFromTwelveData(assets: AssetDefinition[]): Promise<boolean> {
+    const apiKey = process.env.TWELVE_DATA_API_KEY;
+    if (!apiKey) {
+      diagnosticsService.updateProvider('twelvedata', {
+        status: 'NOT_CONFIGURED',
+        mode: 'DEMO',
+        configuredViaEnv: false,
+        lastError: 'TWELVE_DATA_API_KEY is not configured in backend secrets.',
+      });
+      return false;
     }
 
-    // Attempt 2: CoinGecko Public Simple Price
+    const start = Date.now();
+    try {
+      const symbols = assets.map((a) => a.twelveDataSymbol).filter(Boolean).slice(0, 6).join(',');
+      const res = await fetchWithTimeout(
+        `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbols)}&apikey=${encodeURIComponent(apiKey)}`,
+        4500,
+      );
+      if (!res.ok) throw new Error(`Twelve Data HTTP ${res.status}`);
+      const json = (await res.json()) as Record<string, unknown>;
+      if (json.status === 'error') {
+        throw new Error(String(json.message || 'Twelve Data API error'));
+      }
+      const nowIso = new Date().toISOString();
+      let updated = 0;
+      for (const asset of assets) {
+        if (!asset.twelveDataSymbol) continue;
+        const entry = (json[asset.twelveDataSymbol] || (json.symbol === asset.twelveDataSymbol ? json : undefined)) as
+          | { close?: string; high?: string; low?: string; open?: string; volume?: string; percent_change?: string }
+          | undefined;
+        if (!entry?.close) continue;
+        const price = Number(entry.close);
+        const high = Math.max(price, Number(entry.high || price));
+        const low = Math.min(price, Number(entry.low || price));
+        if (!validateQuoteData(price, high, low)) continue;
+
+        const pct = Number(entry.percent_change || 0);
+        const spread = price * 0.0002;
+        this.quotes.set(asset.symbol, {
+          symbol: asset.symbol,
+          name: asset.name,
+          category: asset.category,
+          exchange: asset.exchange,
+          price: roundTo(price, asset.decimals),
+          bid: roundTo(price - spread / 2, asset.decimals),
+          ask: roundTo(price + spread / 2, asset.decimals),
+          change: roundTo(price - Number(entry.open || price), asset.decimals),
+          changePercent: roundTo(pct, 2),
+          high24h: roundTo(high, asset.decimals),
+          low24h: roundTo(low, asset.decimals),
+          volume24h: Math.round(Number(entry.volume || 0)),
+          decimals: asset.decimals,
+          dataMode: 'LIVE',
+          provider: 'Twelve Data REST',
+          lastUpdated: nowIso,
+          freshness: 'FRESH',
+          validated: true,
+        });
+        updated += 1;
+      }
+
+      if (updated > 0) {
+        diagnosticsService.updateProvider('twelvedata', {
+          status: 'CONNECTED',
+          mode: 'LIVE',
+          configuredViaEnv: true,
+          lastSuccessAt: nowIso,
+          lastError: null,
+          latencyMs: Date.now() - start,
+        });
+        return true;
+      }
+      throw new Error('Twelve Data returned no valid quotes.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      diagnosticsService.updateProvider('twelvedata', {
+        status: 'FAILED',
+        mode: 'DEMO',
+        configuredViaEnv: true,
+        lastError: msg,
+        latencyMs: Date.now() - start,
+      });
+      diagnosticsService.log('ERROR', 'TwelveDataAdapter', `Twelve Data failed: ${msg}`);
+      return false;
+    }
+  }
+
+  private async fetchCryptoLive(): Promise<boolean> {
+    const cryptoAssets = ASSET_CATALOG.filter((a) => a.category === 'CRYPTO');
+    const pref = this.settings.preferredCryptoProvider;
+
+    if (pref === 'DELTA_EXCHANGE') {
+      if (await this.fetchFromDeltaExchange(cryptoAssets, true)) return true;
+      if (await this.fetchFromBinance(cryptoAssets)) return true;
+    } else if (pref === 'COINDCX_PUBLIC') {
+      if (await this.fetchFromCoinDCX(cryptoAssets, true)) return true;
+      if (await this.fetchFromBinance(cryptoAssets)) return true;
+    } else if (pref === 'BINANCE_PUBLIC') {
+      if (await this.fetchFromBinance(cryptoAssets)) return true;
+      if (await this.fetchFromCoinDCX(cryptoAssets, true)) return true;
+    }
+
+    // CoinGecko fallback
     try {
       const ids = cryptoAssets.map((a) => a.coingeckoId).filter(Boolean).join(',');
       const res = await fetchWithTimeout(
@@ -574,25 +899,13 @@ class MarketDataService {
         updatedCount += 1;
       }
 
-      if (updatedCount > 0) {
-        diagnosticsService.updateProvider('crypto', {
-          status: 'CONNECTED',
-          mode: 'LIVE',
-          lastSuccessAt: nowIso,
-          lastError: null,
-          latencyMs: Date.now() - start,
-        });
-        return true;
-      }
+      if (updatedCount > 0) return true;
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      diagnosticsService.updateProvider('crypto', {
-        status: 'DEMO_FALLBACK',
-        mode: 'DEMO',
-        lastError: msg,
-        latencyMs: Date.now() - start,
-      });
-      diagnosticsService.log('ERROR', 'CryptoAdapter', `Crypto live providers unreachable: ${msg}. Using labelled Demo Mode.`);
+      diagnosticsService.log(
+        'ERROR',
+        'CryptoAdapter',
+        `All live crypto feeds failed (${err instanceof Error ? err.message : String(err)}). Falling back to labelled Demo Mode.`,
+      );
     }
 
     for (const asset of cryptoAssets) {
@@ -604,17 +917,31 @@ class MarketDataService {
   private async fetchForexLive(): Promise<boolean> {
     const start = Date.now();
     const fxAssets = ASSET_CATALOG.filter((a) => a.category === 'FOREX');
+
+    if (this.settings.preferredForexProvider === 'TWELVE_DATA_ENV') {
+      if (await this.fetchFromTwelveData(fxAssets)) {
+        diagnosticsService.updateProvider('forex', {
+          status: 'CONNECTED',
+          mode: 'LIVE',
+          lastSuccessAt: new Date().toISOString(),
+          lastError: null,
+          latencyMs: Date.now() - start,
+        });
+        return true;
+      }
+    }
+
     const url =
-      this.settings.preferredForexProvider === 'FRANKFURTER_PUBLIC'
-        ? 'https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,JPY,AUD,CHF'
-        : 'https://open.er-api.com/v6/latest/USD';
+      this.settings.preferredForexProvider === 'OPEN_ER_PUBLIC'
+        ? 'https://open.er-api.com/v6/latest/USD'
+        : 'https://api.frankfurter.app/latest?from=USD&to=EUR,GBP,JPY,AUD,CHF';
 
     try {
       const res = await fetchWithTimeout(url, 4000);
       if (!res.ok) throw new Error(`FX API HTTP ${res.status}`);
       const json = (await res.json()) as { rates?: Record<string, number> };
       const rates = json.rates;
-      if (!rates) throw new Error('Missing rates payload');
+      if (!rates) throw new Error('Missing FX rates payload');
 
       const nowIso = new Date().toISOString();
       let updatedCount = 0;
@@ -653,9 +980,9 @@ class MarketDataService {
           decimals: asset.decimals,
           dataMode: 'LIVE',
           provider:
-            this.settings.preferredForexProvider === 'FRANKFURTER_PUBLIC'
-              ? 'Frankfurter ECB REST'
-              : 'Open Exchange Rates REST',
+            this.settings.preferredForexProvider === 'OPEN_ER_PUBLIC'
+              ? 'Open Exchange Rates REST'
+              : 'Frankfurter ECB REST',
           lastUpdated: nowIso,
           freshness: 'FRESH',
           validated: true,
@@ -681,7 +1008,7 @@ class MarketDataService {
         lastError: msg,
         latencyMs: Date.now() - start,
       });
-      diagnosticsService.log('WARN', 'ForexAdapter', `Forex live provider unreachable (${msg}). Using labelled Demo Mode.`);
+      diagnosticsService.log('WARN', 'ForexAdapter', `Forex feed unavailable (${msg}). Using Demo Mode.`);
     }
 
     for (const asset of fxAssets) {
@@ -690,15 +1017,18 @@ class MarketDataService {
     return false;
   }
 
-  private async fetchStocksLive(): Promise<boolean> {
+  private async fetchYahooGroup(
+    assets: AssetDefinition[],
+    providerId: 'stocks' | 'gold',
+    providerName: string,
+  ): Promise<boolean> {
     const start = Date.now();
-    const stockAssets = ASSET_CATALOG.filter((a) => a.category === 'STOCKS');
     let updatedCount = 0;
     let lastErr = '';
     const nowIso = new Date().toISOString();
 
     await Promise.all(
-      stockAssets.map(async (asset) => {
+      assets.map(async (asset) => {
         try {
           const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(asset.yahooSymbol || asset.symbol)}?interval=1d&range=5d`;
           const res = await fetchWithTimeout(url, 4000);
@@ -730,7 +1060,7 @@ class MarketDataService {
           this.quotes.set(asset.symbol, {
             symbol: asset.symbol,
             name: asset.name,
-            category: 'STOCKS',
+            category: asset.category,
             exchange: asset.exchange,
             price: roundTo(price, asset.decimals),
             bid: roundTo(price - spread / 2, asset.decimals),
@@ -742,7 +1072,7 @@ class MarketDataService {
             volume24h: Math.round(Number(meta?.regularMarketVolume || 0)),
             decimals: asset.decimals,
             dataMode: 'LIVE',
-            provider: 'Yahoo Finance Public Chart API',
+            provider: providerName,
             lastUpdated: nowIso,
             freshness: 'FRESH',
             validated: true,
@@ -750,29 +1080,29 @@ class MarketDataService {
           updatedCount += 1;
         } catch (err) {
           lastErr = err instanceof Error ? err.message : String(err);
-          this.quotes.set(asset.symbol, this.buildDemoQuote(asset, 'Demo Fallback (Stocks API Offline)'));
+          this.quotes.set(asset.symbol, this.buildDemoQuote(asset, `Demo Fallback (${providerId.toUpperCase()} API Offline)`));
         }
       }),
     );
 
     if (updatedCount > 0) {
-      diagnosticsService.updateProvider('stocks', {
-        status: updatedCount === stockAssets.length ? 'CONNECTED' : 'DEGRADED',
+      diagnosticsService.updateProvider(providerId, {
+        status: updatedCount === assets.length ? 'CONNECTED' : 'DEGRADED',
         mode: 'LIVE',
         lastSuccessAt: nowIso,
-        lastError: updatedCount === stockAssets.length ? null : lastErr,
+        lastError: updatedCount === assets.length ? null : lastErr,
         latencyMs: Date.now() - start,
       });
       return true;
     }
 
-    diagnosticsService.updateProvider('stocks', {
+    diagnosticsService.updateProvider(providerId, {
       status: 'DEMO_FALLBACK',
       mode: 'DEMO',
-      lastError: lastErr || 'Stocks upstream unreachable',
+      lastError: lastErr || 'Upstream unreachable',
       latencyMs: Date.now() - start,
     });
-    diagnosticsService.log('WARN', 'StocksAdapter', `US Stocks live feed unavailable (${lastErr}). Using labelled Demo Mode.`);
+    diagnosticsService.log('WARN', `${providerId}Adapter`, `${providerName} unavailable (${lastErr}). Using Demo Mode.`);
     return false;
   }
 
@@ -797,11 +1127,20 @@ class MarketDataService {
         for (const asset of ASSET_CATALOG) {
           this.quotes.set(asset.symbol, this.buildDemoQuote(asset, 'Demo Mode (User Selected)'));
         }
-        diagnosticsService.updateProvider('crypto', { status: 'DEMO_FALLBACK', mode: 'DEMO', lastError: null });
-        diagnosticsService.updateProvider('forex', { status: 'DEMO_FALLBACK', mode: 'DEMO', lastError: null });
-        diagnosticsService.updateProvider('stocks', { status: 'DEMO_FALLBACK', mode: 'DEMO', lastError: null });
+        for (const id of ['binance', 'forex', 'gold', 'stocks']) {
+          diagnosticsService.updateProvider(id, { status: 'DEMO_FALLBACK', mode: 'DEMO', lastError: null });
+        }
       } else {
-        await Promise.all([this.fetchCryptoLive(), this.fetchForexLive(), this.fetchStocksLive()]);
+        const goldAssets = ASSET_CATALOG.filter((a) => a.category === 'GOLD');
+        const stockAssets = ASSET_CATALOG.filter((a) => a.category === 'STOCKS');
+        await Promise.all([
+          this.fetchCryptoLive(),
+          this.fetchForexLive(),
+          this.fetchYahooGroup(goldAssets, 'gold', 'Yahoo Finance COMEX Metals'),
+          this.settings.preferredStocksProvider === 'TWELVE_DATA_ENV' && process.env.TWELVE_DATA_API_KEY
+            ? this.fetchFromTwelveData(stockAssets)
+            : this.fetchYahooGroup(stockAssets, 'stocks', 'Yahoo Finance Public Chart API'),
+        ]);
       }
       this.lastFetchAt = Date.now();
     } finally {
@@ -841,7 +1180,6 @@ class MarketDataService {
     const tfVolScale = Math.sqrt(stepSec / 86400);
     const barVol = asset.demoVolatility * Math.max(tfVolScale, 0.14);
 
-    // Build backward from anchorPrice so the latest candle closes right at current spot!
     const rawCloses: number[] = new Array(count);
     rawCloses[count - 1] = anchorPrice;
     let driftBias = (rand() - 0.48) * 0.16;
@@ -885,7 +1223,6 @@ class MarketDataService {
     let provider = 'Demo OHLCV Simulator';
 
     if (this.settings.dataModePreference !== 'DEMO_ONLY') {
-      // Crypto real candles via Binance Klines
       if (asset.category === 'CRYPTO' && asset.binanceSymbol) {
         try {
           const interval = BINANCE_INTERVALS[timeframe];
@@ -919,8 +1256,7 @@ class MarketDataService {
         }
       }
 
-      // US Stocks real candles via Yahoo Finance Chart API
-      if (asset.category === 'STOCKS' && asset.yahooSymbol) {
+      if ((asset.category === 'STOCKS' || asset.category === 'GOLD') && asset.yahooSymbol) {
         try {
           const cfg = YAHOO_CONFIG[timeframe];
           const res = await fetchWithTimeout(
@@ -970,7 +1306,7 @@ class MarketDataService {
               if (valid.length >= 25) {
                 candles = valid;
                 dataMode = 'LIVE';
-                provider = 'Yahoo Finance Public OHLCV';
+                provider = asset.category === 'GOLD' ? 'Yahoo COMEX Metals OHLCV' : 'Yahoo Finance Public OHLCV';
               }
             }
           }
@@ -1015,7 +1351,14 @@ class MarketDataService {
 
   public async testConnections() {
     const start = Date.now();
-    await this.refreshAllQuotes(true);
+    const cryptoAssets = ASSET_CATALOG.filter((a) => a.category === 'CRYPTO');
+    const goldAssets = ASSET_CATALOG.filter((a) => a.category === 'GOLD');
+    await Promise.all([
+      this.refreshAllQuotes(true),
+      this.fetchFromDeltaExchange(cryptoAssets, false),
+      this.fetchFromCoinDCX(cryptoAssets, false),
+      this.fetchFromTwelveData(goldAssets),
+    ]);
     return {
       testedAt: new Date().toISOString(),
       totalDurationMs: Date.now() - start,

@@ -17,6 +17,8 @@ export const RiskManagementView: React.FC<Props> = ({ portfolio, activeQuote, on
     defaultRiskReward: portfolio?.riskConfig.defaultRiskReward ?? 2.0,
     maxOpenPositions: portfolio?.riskConfig.maxOpenPositions ?? 5,
     enforceStopLoss: portfolio?.riskConfig.enforceStopLoss ?? true,
+    preventDuplicatePositions: portfolio?.riskConfig.preventDuplicatePositions ?? true,
+    blockOnStaleData: portfolio?.riskConfig.blockOnStaleData ?? true,
   });
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -216,7 +218,7 @@ export const RiskManagementView: React.FC<Props> = ({ portfolio, activeQuote, on
               />
             </div>
 
-            <div className="flex items-end pb-1.5">
+            <div className="sm:col-span-2 pt-2 space-y-2.5 border-t border-slate-800/70">
               <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
                 <input
                   type="checkbox"
@@ -224,7 +226,27 @@ export const RiskManagementView: React.FC<Props> = ({ portfolio, activeQuote, on
                   onChange={(e) => setConfig({ ...config, enforceStopLoss: e.target.checked })}
                   className="rounded border-slate-700 bg-[#090D14] accent-blue-600 w-4 h-4"
                 />
-                <span>Require Stop Loss on every order</span>
+                <span>Require Stop Loss on every simulated order</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.preventDuplicatePositions}
+                  onChange={(e) => setConfig({ ...config, preventDuplicatePositions: e.target.checked })}
+                  className="rounded border-slate-700 bg-[#090D14] accent-blue-600 w-4 h-4"
+                />
+                <span>Prevent duplicate open positions on the same symbol</span>
+              </label>
+
+              <label className="flex items-center gap-2.5 text-xs text-slate-200 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={config.blockOnStaleData}
+                  onChange={(e) => setConfig({ ...config, blockOnStaleData: e.target.checked })}
+                  className="rounded border-slate-700 bg-[#090D14] accent-blue-600 w-4 h-4"
+                />
+                <span>Pause simulated orders automatically when market data is stale or invalid</span>
               </label>
             </div>
           </div>

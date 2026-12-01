@@ -19,6 +19,7 @@ import {
 import type {
   AgentReport,
   ChartPayload,
+  DecisionEngineConfig,
   DiagnosticsSnapshot,
   FullAnalysisResponse,
   GexProfile,
@@ -131,6 +132,13 @@ export default function App() {
   const [isLoadingGex, setIsLoadingGex] = useState(false);
 
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'>('RECONNECTING');
+  const [backendError, setBackendError] = useState<string | null>(null);
+  const [decisionConfig, setDecisionConfig] = useState<DecisionEngineConfig>({
+    minConfidenceThreshold: 62,
+    minConfirmationsRequired: 3,
+    blockOnCriticalConflict: true,
+    requireVolumeConfirmation: false,
+  });
   const [lastTickAt, setLastTickAt] = useState<string | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
 
@@ -139,7 +147,7 @@ export default function App() {
     [quotes, activeSymbol],
   );
 
-  // Initial HTTP Hydration
+  // Initial HTTP Hydration with explicit connection error handling
   const fetchInitialState = useCallback(async () => {
     try {
       const [mktRes, portRes, diagRes] = await Promise.all([
@@ -147,15 +155,35 @@ export default function App() {
         fetch('/api/paper/portfolio'),
         fetch('/api/diagnostics'),
       ]);
-      if (mktRes.ok) {
-        const m = await mktRes.json();
-        setQuotes(m.quotes ?? []);
-        setLastTickAt(m.serverTime ?? new Date().toISOString());
-      }
+      if (!mktRes.ok) throw new Error(`Backend /api/markets returned HTTP ${mktRes.status}`);
+      const m = await mktRes.json();
+      setQuotes(m.quotes ?? []);
+      setLastTickAt(m.serverTime ?? new Date().toISOString());
       if (portRes.ok) setPortfolio(await portRes.json());
-      if (diagRes.ok) setDiagnostics(await diagRes.json());
-    } catch {
-      // SSE reconnect handles retries
+      if (diagRes.ok) {
+        const d = (await diagRes.json()) as DiagnosticsSnapshot;
+        setDiagnostics(d);
+        if (d.decisionConfig) setDecisionConfig(d.decisionConfig);
+      }
+      setBackendError(null);
+    } catch (err) {
+      setBackendError(
+        err instanceof Error
+          ? `Backend API unreachable: ${err.message}. Retrying connection automatically...`
+          : 'Backend API unreachable. Retrying connection...',
+      );
+    }
+  }, []);
+
+  const handleUpdateDecisionConfig = useCallback(async (patch: Partial<DecisionEngineConfig>) => {
+    const res = await fetch('/api/ai/decision-config', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const updated = (await res.json()) as DecisionEngineConfig;
+      setDecisionConfig(updated);
     }
   }, []);
 
@@ -239,7 +267,11 @@ export default function App() {
 
   const refreshDiagnostics = useCallback(async () => {
     const res = await fetch('/api/diagnostics');
-    if (res.ok) setDiagnostics(await res.json());
+    if (res.ok) {
+      const d = (await res.json()) as DiagnosticsSnapshot;
+      setDiagnostics(d);
+      if (d.decisionConfig) setDecisionConfig(d.decisionConfig);
+    }
   }, []);
 
   // Sync contextual views when tab / symbol / timeframe changes
@@ -346,13 +378,23 @@ export default function App() {
         ))}
       </nav>
 
-      {/* Quiet Account Footnote */}
-      <div className="px-4 py-3 border-t border-slate-800/90 text-[11px] text-slate-500 shrink-0">
+      {/* Quiet Account & Backend Connection Footnote */}
+      <div className="px-4 py-3 border-t border-slate-800/90 text-[11px] text-slate-500 shrink-0 space-y-1">
         <div className="flex items-center justify-between font-mono tabular-nums text-slate-300">
           <span>Paper Equity</span>
           <span>${(portfolio?.totalEquity ?? 10000).toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
         </div>
-        <div className="mt-1 text-slate-500">Simulated paper trading only</div>
+        <div className="flex items-center justify-between">
+          <span>Backend API</span>
+          <span
+            className={`font-mono ${
+              streamStatus === 'CONNECTED' && !backendError ? 'text-emerald-400' : 'text-amber-400'
+            }`}
+          >
+            {streamStatus === 'CONNECTED' && !backendError ? 'Connected' : 'Reconnecting'}
+          </span>
+        </div>
+        <div className="text-amber-400/90 font-medium">PAPER TRADING ONLY</div>
       </div>
     </div>
   );
@@ -434,6 +476,19 @@ export default function App() {
 
         {/* Active Viewport Content */}
         <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+          {backendError && (
+            <div className="mb-4 px-4 py-3 rounded-lg bg-red-950/40 border border-red-800/70 text-xs text-red-300 flex items-center justify-between gap-3">
+              <span>{backendError}</span>
+              <button
+                type="button"
+                onClick={fetchInitialState}
+                className="px-2.5 py-1 bg-red-900/60 hover:bg-red-800 text-red-100 rounded whitespace-nowrap"
+              >
+                Retry Now
+              </button>
+            </div>
+          )}
+
           {activeTab === 'overview' && (
             <OverviewView
               quotes={quotes}
@@ -489,6 +544,8 @@ export default function App() {
               timeframe={timeframe}
               decimals={activeQuote?.decimals ?? 2}
               analysis={masterAnalysis}
+              decisionConfig={decisionConfig}
+              onUpdateDecisionConfig={handleUpdateDecisionConfig}
               isAnalyzing={isAnalyzingMaster}
               onRunAnalysis={handleRunMasterAI}
               onStageOrder={handleStageOrderFromMaster}

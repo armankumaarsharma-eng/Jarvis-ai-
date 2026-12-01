@@ -1,4 +1,4 @@
-export type MarketCategory = 'CRYPTO' | 'FOREX' | 'STOCKS';
+export type MarketCategory = 'CRYPTO' | 'FOREX' | 'GOLD' | 'STOCKS';
 
 export type Timeframe = '1m' | '5m' | '15m' | '1h' | '4h' | '1D';
 
@@ -7,6 +7,8 @@ export type DataMode = 'LIVE' | 'DEMO';
 export type DataFreshness = 'FRESH' | 'AGING' | 'STALE';
 
 export type AgentStance = 'BULLISH' | 'BEARISH' | 'NEUTRAL' | 'WAIT';
+
+export type AgentOperationalStatus = 'CONNECTED' | 'WORKING' | 'FAILED' | 'NOT_CONFIGURED';
 
 export type TradeDecision = 'BUY' | 'SELL' | 'NO TRADE';
 
@@ -21,6 +23,9 @@ export interface AssetDefinition {
   demoAnchorPrice: number;
   demoVolatility: number;
   binanceSymbol?: string;
+  deltaSymbol?: string;
+  coindcxMarket?: string;
+  twelveDataSymbol?: string;
   yahooSymbol?: string;
   coingeckoId?: string;
   forexBase?: string;
@@ -153,13 +158,40 @@ export interface AgentReport {
   key: string;
   name: string;
   role: string;
+  status: AgentOperationalStatus;
   stance: AgentStance;
   score: number; // -100 to +100
+  weight: number; // 0 to 1 (0 when supporting-only)
+  supportingOnly?: boolean;
   confidence: number; // 0 to 100
   summary: string;
   metrics: { label: string; value: string }[];
   signals: string[];
   dataSourceNote: string;
+  error?: string;
+}
+
+export interface DecisionEngineConfig {
+  minConfidenceThreshold: number; // e.g., 60
+  minConfirmationsRequired: number; // e.g., 3 out of core directional agents
+  blockOnCriticalConflict: boolean;
+  requireVolumeConfirmation: boolean;
+}
+
+export interface MasterDecisionBreakdown {
+  weightedScore: number;
+  bullishConfirmations: number;
+  bearishConfirmations: number;
+  minConfirmationsRequired: number;
+  minConfidenceThreshold: number;
+  criticalConflictDetected: boolean;
+  conflictReasons: string[];
+  emaTrendState: 'BULLISH_CONFIRMED' | 'BEARISH_CONFIRMED' | 'MIXED_CROSSOVER';
+  volumeState: 'SPIKE_BULLISH' | 'SPIKE_BEARISH' | 'CONFIRMED' | 'WEAK_VOLUME';
+  srActionState: 'BREAKOUT_UP' | 'BREAKDOWN_DOWN' | 'SUPPORT_REJECTION' | 'RESISTANCE_REJECTION' | 'MID_RANGE';
+  gexModeNote: string;
+  deterministicVerdict: TradeDecision;
+  verdictRationale: string;
 }
 
 export interface MasterAIAnalysis {
@@ -188,9 +220,11 @@ export interface MasterAIAnalysis {
     neutral: number;
     wait: number;
   };
+  decisionBreakdown: MasterDecisionBreakdown;
   aiEngine: {
     provider: 'GEMINI' | 'UNAVAILABLE';
     model: string;
+    verified: boolean;
     error?: string;
   };
   dataMode: DataMode;
@@ -206,12 +240,14 @@ export interface FullAnalysisResponse {
 }
 
 export interface RiskConfig {
-  riskPerTradePercent: number; // e.g., 1.0
-  maxDailyLossPercent: number; // e.g., 3.0
-  maxDrawdownPercent: number; // e.g., 10.0
-  defaultRiskReward: number; // e.g., 2.0
-  maxOpenPositions: number; // e.g., 5
+  riskPerTradePercent: number;
+  maxDailyLossPercent: number;
+  maxDrawdownPercent: number;
+  defaultRiskReward: number;
+  maxOpenPositions: number;
   enforceStopLoss: boolean;
+  preventDuplicatePositions: boolean;
+  blockOnStaleData: boolean;
 }
 
 export interface RiskValidationResult {
@@ -330,7 +366,7 @@ export interface ProviderHealth {
   id: string;
   name: string;
   category: MarketCategory | 'OPTIONS' | 'AI';
-  status: 'CONNECTED' | 'DEGRADED' | 'DEMO_FALLBACK' | 'UNCONFIGURED';
+  status: 'CONNECTED' | 'DEGRADED' | 'DEMO_FALLBACK' | 'NOT_CONFIGURED' | 'FAILED';
   mode: DataMode | 'MODELLED' | 'SERVER_API';
   lastSuccessAt: string | null;
   lastError: string | null;
@@ -351,9 +387,9 @@ export interface PlatformSettings {
   dataModePreference: 'AUTO' | 'DEMO_ONLY';
   refreshIntervalSec: number;
   autoReconnect: boolean;
-  preferredCryptoProvider: 'BINANCE_PUBLIC' | 'COINGECKO_PUBLIC';
-  preferredStocksProvider: 'YAHOO_PUBLIC' | 'POLYGON_ENV';
-  preferredForexProvider: 'FRANKFURTER_PUBLIC' | 'OPEN_ER_PUBLIC';
+  preferredCryptoProvider: 'BINANCE_PUBLIC' | 'DELTA_EXCHANGE' | 'COINDCX_PUBLIC' | 'COINGECKO_PUBLIC';
+  preferredStocksProvider: 'YAHOO_PUBLIC' | 'TWELVE_DATA_ENV';
+  preferredForexProvider: 'FRANKFURTER_PUBLIC' | 'OPEN_ER_PUBLIC' | 'TWELVE_DATA_ENV';
 }
 
 export interface DiagnosticsSnapshot {
@@ -368,6 +404,7 @@ export interface DiagnosticsSnapshot {
   };
   providers: ProviderHealth[];
   settings: PlatformSettings;
+  decisionConfig: DecisionEngineConfig;
   logs: SystemLogEntry[];
 }
 

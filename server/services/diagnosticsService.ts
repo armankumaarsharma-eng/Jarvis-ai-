@@ -1,6 +1,6 @@
 import type { ProviderHealth, SystemLogEntry } from '../../src/types/trading.ts';
 
-const MAX_LOGS = 120;
+const MAX_LOGS = 200;
 const startedAt = Date.now();
 
 class DiagnosticsService {
@@ -16,14 +16,14 @@ class DiagnosticsService {
 
   constructor() {
     this.initDefaultProviders();
-    this.log('INFO', 'System', 'Trading Jarvis AI backend services initialized.');
+    this.log('INFO', 'System', 'Trading Jarvis AI backend server initialized (Paper Trading Only mode).');
   }
 
   private initDefaultProviders() {
     const defaults: ProviderHealth[] = [
       {
-        id: 'crypto',
-        name: 'Binance / CoinGecko Public Feed',
+        id: 'binance',
+        name: 'Binance Spot Public Feed',
         category: 'CRYPTO',
         status: 'DEMO_FALLBACK',
         mode: 'DEMO',
@@ -34,8 +34,46 @@ class DiagnosticsService {
         envVarName: 'BINANCE_API_KEY (optional for public tickers)',
       },
       {
+        id: 'delta',
+        name: 'Delta Exchange Public Feed',
+        category: 'CRYPTO',
+        status: 'NOT_CONFIGURED',
+        mode: 'DEMO',
+        lastSuccessAt: null,
+        lastError: 'Standby — select Delta Exchange or click Test API Connection to verify live feed.',
+        latencyMs: null,
+        configuredViaEnv: Boolean(process.env.DELTA_API_KEY),
+        envVarName: 'DELTA_API_KEY (optional for public tickers)',
+      },
+      {
+        id: 'coindcx',
+        name: 'CoinDCX Public Ticker Feed',
+        category: 'CRYPTO',
+        status: 'NOT_CONFIGURED',
+        mode: 'DEMO',
+        lastSuccessAt: null,
+        lastError: 'Standby — select CoinDCX or click Test API Connection to verify live feed.',
+        latencyMs: null,
+        configuredViaEnv: Boolean(process.env.COINDCX_API_KEY),
+        envVarName: 'COINDCX_API_KEY (optional for public tickers)',
+      },
+      {
+        id: 'twelvedata',
+        name: 'Twelve Data Multi-Asset API',
+        category: 'FOREX',
+        status: Boolean(process.env.TWELVE_DATA_API_KEY) ? 'DEGRADED' : 'NOT_CONFIGURED',
+        mode: 'DEMO',
+        lastSuccessAt: null,
+        lastError: Boolean(process.env.TWELVE_DATA_API_KEY)
+          ? 'Configured via env; awaiting verification probe.'
+          : 'TWELVE_DATA_API_KEY is not set in backend secrets.',
+        latencyMs: null,
+        configuredViaEnv: Boolean(process.env.TWELVE_DATA_API_KEY),
+        envVarName: 'TWELVE_DATA_API_KEY',
+      },
+      {
         id: 'forex',
-        name: 'Frankfurter / Open ER FX Feed',
+        name: 'Frankfurter / Open ER Forex Feed',
         category: 'FOREX',
         status: 'DEMO_FALLBACK',
         mode: 'DEMO',
@@ -43,11 +81,23 @@ class DiagnosticsService {
         lastError: null,
         latencyMs: null,
         configuredViaEnv: Boolean(process.env.TWELVE_DATA_API_KEY),
-        envVarName: 'TWELVE_DATA_API_KEY (optional)',
+        envVarName: 'Public ECB / Open ER (no key required)',
+      },
+      {
+        id: 'gold',
+        name: 'Gold & Metals (COMEX Yahoo / Twelve Data)',
+        category: 'GOLD',
+        status: 'DEMO_FALLBACK',
+        mode: 'DEMO',
+        lastSuccessAt: null,
+        lastError: null,
+        latencyMs: null,
+        configuredViaEnv: Boolean(process.env.TWELVE_DATA_API_KEY),
+        envVarName: 'Public COMEX Futures / TWELVE_DATA_API_KEY',
       },
       {
         id: 'stocks',
-        name: 'Yahoo Finance / Polygon US Equities',
+        name: 'US Equities (Yahoo Finance / Twelve Data)',
         category: 'STOCKS',
         status: 'DEMO_FALLBACK',
         mode: 'DEMO',
@@ -55,18 +105,18 @@ class DiagnosticsService {
         lastError: null,
         latencyMs: null,
         configuredViaEnv: Boolean(process.env.POLYGON_API_KEY || process.env.FINNHUB_API_KEY),
-        envVarName: 'POLYGON_API_KEY or FINNHUB_API_KEY (optional)',
+        envVarName: 'POLYGON_API_KEY / TWELVE_DATA_API_KEY (optional)',
       },
       {
         id: 'options',
         name: 'Options & GEX Dealer Chain',
         category: 'OPTIONS',
-        status: Boolean(process.env.POLYGON_API_KEY) ? 'DEGRADED' : 'UNCONFIGURED',
+        status: Boolean(process.env.POLYGON_API_KEY) ? 'DEGRADED' : 'NOT_CONFIGURED',
         mode: 'MODELLED',
         lastSuccessAt: null,
         lastError: Boolean(process.env.POLYGON_API_KEY)
-          ? null
-          : 'Live OPRA/Polygon options chain key not configured; running clearly labelled modelled GEX analytics.',
+          ? 'POLYGON_API_KEY detected; OPRA options entitlement required for live GEX.'
+          : 'Live OPRA options key not configured; GEX treated strictly as low-confidence supporting info.',
         latencyMs: null,
         configuredViaEnv: Boolean(process.env.POLYGON_API_KEY),
         envVarName: 'POLYGON_API_KEY',
@@ -75,10 +125,12 @@ class DiagnosticsService {
         id: 'gemini',
         name: 'Gemini Master AI Orchestrator',
         category: 'AI',
-        status: Boolean(process.env.GEMINI_API_KEY) ? 'CONNECTED' : 'UNCONFIGURED',
+        status: Boolean(process.env.GEMINI_API_KEY) ? 'DEGRADED' : 'NOT_CONFIGURED',
         mode: 'SERVER_API',
         lastSuccessAt: null,
-        lastError: Boolean(process.env.GEMINI_API_KEY) ? null : 'GEMINI_API_KEY not detected in server environment.',
+        lastError: Boolean(process.env.GEMINI_API_KEY)
+          ? 'Key detected in server environment; awaiting live verification test.'
+          : 'GEMINI_API_KEY not detected in server environment.',
         latencyMs: null,
         configuredViaEnv: Boolean(process.env.GEMINI_API_KEY),
         envVarName: 'GEMINI_API_KEY',
@@ -119,15 +171,25 @@ class DiagnosticsService {
     this.providers.set(id, { ...existing, ...patch });
   }
 
+  public getProvider(id: string): ProviderHealth | undefined {
+    return this.providers.get(id);
+  }
+
   public getProviders(): ProviderHealth[] {
-    // Re-check GEMINI_API_KEY dynamically in case env was injected
+    // Keep env presence accurate without ever claiming CONNECTED until actually verified
     const gemini = this.providers.get('gemini');
     if (gemini) {
-      const hasKey = Boolean(process.env.GEMINI_API_KEY);
-      if (hasKey && gemini.status === 'UNCONFIGURED') {
-        gemini.status = 'CONNECTED';
-        gemini.configuredViaEnv = true;
-        gemini.lastError = null;
+      gemini.configuredViaEnv = Boolean(process.env.GEMINI_API_KEY);
+      if (!gemini.configuredViaEnv) {
+        gemini.status = 'NOT_CONFIGURED';
+        gemini.lastError = 'GEMINI_API_KEY not detected in server environment.';
+      }
+    }
+    const td = this.providers.get('twelvedata');
+    if (td) {
+      td.configuredViaEnv = Boolean(process.env.TWELVE_DATA_API_KEY);
+      if (!td.configuredViaEnv) {
+        td.status = 'NOT_CONFIGURED';
       }
     }
     return Array.from(this.providers.values());

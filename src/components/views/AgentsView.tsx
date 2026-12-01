@@ -99,15 +99,42 @@ export const AgentsView: React.FC<Props> = ({
                   ? 'text-red-400'
                   : 'text-amber-400';
 
+            const statusColor =
+              agent.status === 'WORKING' || agent.status === 'CONNECTED'
+                ? 'text-emerald-400'
+                : agent.status === 'FAILED'
+                  ? 'text-red-400'
+                  : 'text-amber-400';
+
+            const statusLabel =
+              agent.status === 'NOT_CONFIGURED'
+                ? 'Not Configured'
+                : agent.status === 'WORKING'
+                  ? 'Working'
+                  : agent.status === 'CONNECTED'
+                    ? 'Connected'
+                    : 'Failed';
+
             return (
               <div key={agent.key} className="bg-[#0F1622] border border-slate-800 rounded-lg p-5 flex flex-col justify-between">
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <div className="text-xs text-slate-400">
-                        0{agent.id}. {agent.role}
+                      <div className="text-xs text-slate-400 flex flex-wrap items-center gap-1.5">
+                        <span>0{agent.id}. {agent.role}</span>
                       </div>
                       <h3 className="text-base font-semibold text-slate-100 mt-0.5">{agent.name}</h3>
+                      <div className="mt-1 text-[11px] font-mono flex flex-wrap items-center gap-1.5 text-slate-400">
+                        <span className={`font-semibold ${statusColor}`}>Status: {statusLabel}</span>
+                        <span aria-hidden="true">·</span>
+                        <span>
+                          {agent.supportingOnly
+                            ? 'Supporting Info Only (0% Vote)'
+                            : agent.weight > 0
+                              ? `Weight ${Math.round(agent.weight * 100)}%`
+                              : 'Gatekeeper'}
+                        </span>
+                      </div>
                     </div>
                     <div className="text-right font-mono tabular-nums shrink-0">
                       <div className={`text-sm font-bold ${stanceColor}`}>{agent.stance}</div>
@@ -116,6 +143,12 @@ export const AgentsView: React.FC<Props> = ({
                       </div>
                     </div>
                   </div>
+
+                  {agent.error && (
+                    <div className="mt-3 p-2.5 rounded bg-red-950/30 border border-red-800/60 text-xs text-red-300">
+                      {agent.error}
+                    </div>
+                  )}
 
                   <p className="mt-3 text-sm text-slate-300 leading-relaxed">{agent.summary}</p>
 
