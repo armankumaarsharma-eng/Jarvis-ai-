@@ -41,6 +41,8 @@ import { TradeHistoryView } from './components/views/TradeHistoryView';
 import { NewsSentimentView } from './components/views/NewsSentimentView';
 import { SettingsHealthView } from './components/views/SettingsHealthView';
 import { DiagnosticsView } from './components/views/DiagnosticsView';
+import { OfflineIndicator, PWAInstallButton } from './components/PWAInstallButton';
+import { useOnlineStatus } from './hooks/useOnlineStatus';
 
 type NavTab =
   | 'overview'
@@ -131,7 +133,9 @@ export default function App() {
   const [isAnalyzingMaster, setIsAnalyzingMaster] = useState(false);
   const [isLoadingGex, setIsLoadingGex] = useState(false);
 
+  const isOnline = useOnlineStatus();
   const [streamStatus, setStreamStatus] = useState<'CONNECTED' | 'RECONNECTING' | 'DISCONNECTED'>('RECONNECTING');
+  const [streamSessionId, setStreamSessionId] = useState(0);
   const [backendError, setBackendError] = useState<string | null>(null);
   const [decisionConfig, setDecisionConfig] = useState<DecisionEngineConfig>({
     minConfidenceThreshold: 62,
@@ -191,16 +195,54 @@ export default function App() {
     fetchInitialState();
   }, [fetchInitialState]);
 
-  // Live SSE stream with auto-reconnect
+  const handleReconnectAll = useCallback(async () => {
+    setStreamStatus('RECONNECTING');
+    setStreamSessionId((prev) => prev + 1);
+    await fetchInitialState();
+    try {
+      const res = await fetch('/api/markets?force=true');
+      if (res.ok) {
+        const m = await res.json();
+        setQuotes(m.quotes ?? []);
+        setLastTickAt(m.serverTime ?? new Date().toISOString());
+      }
+    } catch {
+      // Handled by backendError banner and SSE retry
+    }
+  }, [fetchInitialState]);
+
+  // Automatic reconnection when internet or Android network recovers
+  useEffect(() => {
+    const onRecovered = () => {
+      void handleReconnectAll();
+    };
+    window.addEventListener('online', onRecovered);
+    window.addEventListener('jarvis:network-restored', onRecovered);
+    return () => {
+      window.removeEventListener('online', onRecovered);
+      window.removeEventListener('jarvis:network-restored', onRecovered);
+    };
+  }, [handleReconnectAll]);
+
+  // Live SSE stream with auto-reconnect and backoff
   useEffect(() => {
     let es: EventSource | null = null;
     let disposed = false;
+    let retryAttempt = 0;
 
     const connect = () => {
       if (disposed) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        setStreamStatus('DISCONNECTED');
+        return;
+      }
       es = new EventSource('/api/markets/stream');
       es.onopen = () => {
-        if (!disposed) setStreamStatus('CONNECTED');
+        retryAttempt = 0;
+        if (!disposed) {
+          setStreamStatus('CONNECTED');
+          setBackendError(null);
+        }
       };
       es.onmessage = (event) => {
         try {
@@ -208,6 +250,7 @@ export default function App() {
           if (Array.isArray(data.quotes)) setQuotes(data.quotes);
           if (data.portfolio) setPortfolio(data.portfolio);
           if (data.serverTime) setLastTickAt(data.serverTime);
+          retryAttempt = 0;
           setStreamStatus('CONNECTED');
         } catch {
           // Ignore malformed chunk
@@ -216,8 +259,10 @@ export default function App() {
       es.onerror = () => {
         es?.close();
         if (disposed) return;
-        setStreamStatus('RECONNECTING');
-        reconnectTimerRef.current = window.setTimeout(connect, 4000);
+        setStreamStatus(navigator.onLine ? 'RECONNECTING' : 'DISCONNECTED');
+        const delay = Math.min(15000, 2500 * Math.pow(1.5, retryAttempt));
+        retryAttempt += 1;
+        reconnectTimerRef.current = window.setTimeout(connect, delay);
       };
     };
 
@@ -227,7 +272,7 @@ export default function App() {
       if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
       es?.close();
     };
-  }, []);
+  }, [streamSessionId]);
 
   // Load Chart Data
   const loadChart = useCallback(async (sym = activeSymbol, tf = timeframe) => {
@@ -460,8 +505,9 @@ export default function App() {
             </select>
           </div>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Install Prompt + Primary Action */}
+          <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton compact />
             <button
               type="button"
               onClick={handleRunMasterAI}
@@ -475,16 +521,44 @@ export default function App() {
         </header>
 
         {/* Active Viewport Content */}
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-3 sm:p-4 lg:p-6 max-w-[1600px] w-full mx-auto pb-16 lg:pb-6">
+          {/* Compact Mobile / Android Symbol Switcher */}
+          {quotes.length > 0 && (
+            <div className="md:hidden mb-3 flex items-center justify-between gap-2 bg-[#0F1622] border border-slate-800 rounded-md px-3 py-2">
+              <select
+                aria-label="Select active market symbol on mobile"
+                value={activeSymbol}
+                onChange={(e) => setActiveSymbol(e.target.value)}
+                className="flex-1 text-xs font-mono bg-transparent text-slate-100 focus:outline-none"
+              >
+                {quotes.map((q) => (
+                  <option key={q.symbol} value={q.symbol} className="bg-[#090D14]">
+                    {q.symbol} · {formatPrice(q.price, q.decimals)} ({q.dataMode})
+                  </option>
+                ))}
+              </select>
+              {activeQuote && (
+                <span
+                  className={`text-xs font-mono tabular-nums shrink-0 ${
+                    activeQuote.changePercent >= 0 ? 'text-emerald-400' : 'text-red-400'
+                  }`}
+                >
+                  {activeQuote.changePercent >= 0 ? '+' : ''}
+                  {activeQuote.changePercent.toFixed(2)}%
+                </span>
+              )}
+            </div>
+          )}
+
           {backendError && (
             <div className="mb-4 px-4 py-3 rounded-lg bg-red-950/40 border border-red-800/70 text-xs text-red-300 flex items-center justify-between gap-3">
               <span>{backendError}</span>
               <button
                 type="button"
-                onClick={fetchInitialState}
+                onClick={() => void handleReconnectAll()}
                 className="px-2.5 py-1 bg-red-900/60 hover:bg-red-800 text-red-100 rounded whitespace-nowrap"
               >
-                Retry Now
+                Reconnect
               </button>
             </div>
           )}
@@ -590,9 +664,11 @@ export default function App() {
           {activeTab === 'settings' && (
             <SettingsHealthView
               diagnostics={diagnostics}
+              isOnline={isOnline}
               streamStatus={streamStatus}
               lastTickAt={lastTickAt}
               onRefreshDiagnostics={refreshDiagnostics}
+              onReconnect={handleReconnectAll}
               onPortfolioRestored={setPortfolio}
             />
           )}
@@ -602,6 +678,8 @@ export default function App() {
           )}
         </main>
       </div>
+
+      <OfflineIndicator onReconnect={() => void handleReconnectAll()} />
     </div>
   );
 }
