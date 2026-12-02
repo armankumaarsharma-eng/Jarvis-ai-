@@ -8,8 +8,12 @@ on:
         required: false
         default: 'https://ais-pre-fht24i6ns5b3awe4izjxte-701812975811.asia-northeast1.run.app'
   push:
+    branches:
+      - main
+      - master
     paths:
       - 'android/**'
+      - '.github/workflows/build-android-apk.yml'
 
 jobs:
   build-apk:
@@ -23,6 +27,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+
+      - name: Set up Android SDK & Accept Licenses
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Platform 35 & Build Tools
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -43,7 +55,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           BASE_URL="${{ github.event.inputs.app_base_url || 'https://ais-pre-fht24i6ns5b3awe4izjxte-701812975811.asia-northeast1.run.app' }}"
-          gradle assembleDebug assembleRelease -PAPP_BASE_URL="$BASE_URL"
+          gradle assembleDebug assembleRelease --no-daemon --stacktrace -PAPP_BASE_URL="$BASE_URL"
+
+      - name: Verify Generated APK Files
+        run: |
+          ls -lh android/app/build/outputs/apk/debug/*.apk
+          ls -lh android/app/build/outputs/apk/release/*.apk
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
